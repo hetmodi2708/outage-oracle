@@ -1,0 +1,11 @@
+# Keep the backend build context small and free of secrets
+.env
+.git
+.venv
+.vscode
+**/__pycache__
+frontend
+data/raw
+evals
+CLAUDE.md
+*.md

@@ -1,0 +1,42 @@
+# Two containers:
+#   backend - FastAPI on port 8000, only reachable inside the Docker network
+#   web     - Caddy on ports 80/443: serves the React build, proxies /api to backend, does HTTPS
+#
+# Needs a .env file next to this file with:
+#   GROQ_API_KEY=...
+#   DOMAIN=outage-oracle.com        (use DOMAIN=localhost to test on your own machine)
+
+services:
+  backend:
+    build: .
+    env_file: .env
+    restart: unless-stopped
+    expose:
+      - "8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s   # loading the embedding model + Chroma takes a few seconds
+
+  web:
+    build: ./frontend
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN: ${DOMAIN:?Set DOMAIN in .env}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data       # certificates live here; keep this volume so they survive restarts
+      - caddy_config:/config
+    depends_on:
+      backend:
+        condition: service_healthy
+
+volumes:
+  caddy_data:
+  caddy_config:

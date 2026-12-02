@@ -18,8 +18,8 @@ class SearchRequest(BaseModel):
     query: str
 
 origins = [
-    'https://www.outage-oracle.ca',
-    'https://outage-oracle.ca',
+    'https://www.outage-oracle.com',
+    'https://outage-oracle.com',
     'http://localhost:5173'
 ]
 

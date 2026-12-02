@@ -11,8 +11,20 @@ dependencies = [
     "python-dotenv>=1.2.4",
     "requests>=2.34.2",
     "sentence-transformers>=6.3.0",
+    "torch>=2.15.0",
     "trafilatura>=2.4.0",
+    "uvicorn>=0.54.0",
 ]
 
 [tool.uv]
 link-mode = "copy"  # OneDrive folders do not support hardlinks
+
+# On Linux (the Docker image), install the CPU-only PyTorch build.
+# The default Linux wheel bundles ~2.5GB of NVIDIA CUDA libraries this app never uses.
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
