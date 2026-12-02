@@ -23,7 +23,7 @@ AWS Console → EC2 → **Launch instance**:
 | Setting | Value |
 |---|---|
 | Name | `outage-oracle` |
-| Region | `ca-central-1` (Canada), or whichever is closest to you |
+| Region | Any (this deployment uses `us-east-2`, Ohio). The Elastic IP must be allocated in the **same region** as the instance. |
 | AMI | **Ubuntu Server 24.04 LTS** (64-bit x86) |
 | Instance type | **t3.small** (2 GB RAM; the backend uses ~0.5 GB) |
 | Key pair | Create new → `outage-oracle` → `.pem` → download it, keep it safe |
@@ -52,13 +52,15 @@ Both should return `YOUR_IP` before you start step 6. Caddy can only get a certi
 
 ## 3. Connect and install Docker
 
-From PowerShell on your machine:
+From **PowerShell** on your machine (not Command Prompt; the prompt should start with `PS`):
 ```powershell
 # Windows' SSH refuses keys that other users can read; lock the file down once
 icacls "$HOME\Downloads\outage-oracle.pem" /inheritance:r /grant:r "$($env:USERNAME):R"
 
 ssh -i "$HOME\Downloads\outage-oracle.pem" ubuntu@YOUR_IP
 ```
+In Command Prompt instead, use `%USERPROFILE%` and `%USERNAME%`:
+`icacls "%USERPROFILE%\Downloads\outage-oracle.pem" /inheritance:r /grant:r "%USERNAME%:R"`
 
 On the server:
 ```bash
