@@ -1,19 +1,39 @@
 from retrieval.chunks import retrieve
 from retrieval.generate import incidents
 
-def search_postmortems(query: str, k: int = 4) -> str:
+MIN_CONFIDENCE = 0.42   # same threshold as generate()
+
+
+def search_postmortems(query: str, k: int = 4) -> dict:
+    """Search postmortems.
+
+    Returns a dict:
+      text      - formatted results for the LLM to read
+      incidents - the raw retrieval results (above the threshold), so the agent
+                  can build the same incident cards as generate()
+    """
     inc_docs = retrieve(query, top_k=k)
-    if not inc_docs:
-        return "No matching postmortems found."
+    strong = [inc for inc in inc_docs if inc["similarity_score"] >= MIN_CONFIDENCE]
+
+    if not strong:
+        best = max((inc["similarity_score"] for inc in inc_docs), default=0.0)
+        return {
+            "text": f"No matching postmortems found (best confidence {best:.2f}).",
+            "incidents": [],
+        }
+
     results = []
-    for i, inc in enumerate(inc_docs, 1):
-        src = incidents[inc["id"]]["url"]
-        confidence = inc["similarity_score"]
-        if confidence < 0.42:
-            continue  # skip low-confidence matches
-        else:
-            results.append(f"- {incidents[inc['id']]['company']} ({inc['id']}) Source: {src}\n  Root Cause: {incidents[inc['id']]['root_cause']}\n  Fix: {incidents[inc['id']]['fix']}\n  Prevention: {incidents[inc['id']]['prevention']}\n  Match: {inc['content'][:300]} \n  Confidence: {confidence:.2f}")
-    return "\n\n".join(results)
+    for inc in strong:
+        record = incidents[inc["id"]]
+        results.append(
+            f"- [{inc['id']}] {record['company']} (confidence {inc['similarity_score']:.2f})\n"
+            f"  Root Cause: {record['root_cause']}\n"
+            f"  Fix: {record['fix']}\n"
+            f"  Prevention: {record['prevention']}\n"
+            f"  Matched text: {inc['content'][:300]}"
+        )
+    return {"text": "\n\n".join(results), "incidents": strong}
+
 
 TOOLS = {"search_postmortems": search_postmortems}
 

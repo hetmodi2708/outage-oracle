@@ -28,6 +28,25 @@ def load_incidents():
 
 incidents = {record["id"]: record for record in load_incidents()}
 
+
+def build_card(inc):
+    """Turn one retrieval result into the incident card the frontend shows.
+    Shared by generate() and the agent so both always return identical fields."""
+    record = incidents[inc['id']]
+    return {
+        "id": inc['id'],
+        "company": record['company'],
+        "url": record['url'],
+        "category": record['category'],
+        "trigger": record['trigger'],
+        "root_cause": record['root_cause'],
+        "fix": record["fix"],
+        "prevention": record["prevention"],
+        "similarity": inc['similarity_score'],
+        "matched_text": inc['content'],
+    }
+
+
 def generate(query, top_k=3, score_threshold=0.42):
     """
     Retrieve similar incidents and summarize likely causes. Returns query, likely_causes, confidence, incidents."
@@ -48,21 +67,7 @@ def generate(query, top_k=3, score_threshold=0.42):
         for i, inc in enumerate(results, start=1)
     ) 
 
-    incident_cards = [
-        {
-            "id": inc['id'],
-            "company": incidents[inc['id']]['company'],
-            "url": incidents[inc['id']]['url'],
-            "category": incidents[inc['id']]['category'],
-            "trigger": incidents[inc['id']]['trigger'],
-            "root_cause": incidents[inc['id']]['root_cause'],
-            "fix": incidents[inc['id']]["fix"],
-            "prevention": incidents[inc['id']]["prevention"],
-            "similarity": inc['similarity_score'],
-            "matched_text": inc['content']
-        }
-        for inc in results
-    ]
+    incident_cards = [build_card(inc) for inc in results]
     
     #Generate a response using the LLM
     prompt = f"You are helping an on-call engineer. They described this symptom:\n{query}\nHere are similar past incidents from real postmortems:\n{context}\nWrite 1-3 likely causes for their issue, most likely first. Only include an incident if its situation genuinely resembles theirs. One strong cause is better than three weak ones.\nFor each one:\n- one sentence on the cause\n- what to check first to confirm it\n- cite the supporting incident like [1] or [2]\nOnly use the incidents above. If none of them really match, say so. Use a short bulleted list, not a table."

@@ -70,6 +70,31 @@ Every technique was measured on a hand-written eval set: **30 symptom descriptio
 
 The confidence guard (`score_threshold = 0.42`) was chosen from data, not guessed: across the 30 real queries the lowest best-match similarity was **0.475**, while off-topic queries (*"my cake didn't rise"*, *"best pizza near me"*) peaked at **0.389**. Below the threshold, the API returns no incidents and skips the LLM call entirely.
 
+## Agent mode (experimental)
+
+A tool-calling agent ([`agent/`](agent/)) wraps the same retriever. Instead of one fixed search, the LLM decides **whether** to search, **what** to search for, and whether to **search again** with a rephrased query when the first results look off-target. Greetings and off-topic questions are answered without searching.
+
+- **Hand-written loop, no framework:** call the model with a `search_postmortems` tool → run any tool calls it requests → send the results back → repeat until it answers (capped at 3 steps, then a final no-tools call so it always answers from what it found).
+- **Same output as the search endpoint:** incident cards are built from the retrieved data (not written by the LLM), the 3 best across all searches; the LLM only writes the "likely causes" text, and its incident-ID citations are rewritten to `[1]`–`[3]` card links.
+- **Not wired into the live site yet;** it runs from the command line.
+
+Evaluated on the same 30 queries (script: [`evals/run_agent_evals.py`](evals/run_agent_evals.py), `temperature=0`). The agent returns at most 3 incidents, so the retrievers are re-scored at k=3 for a fair comparison:
+
+| Method (k = 3) | recall@3 | MRR@3 | Avg. LLM calls | Avg. latency |
+|---|---|---|---|---|
+| Baseline (symptom summaries) | 0.60 | 0.46 | 0 | <0.1 s |
+| Chunks (shipped retriever) | 0.80 | 0.63 | 0 | <0.1 s |
+| **Agent (chunks as a tool)** | **0.87** | **0.74** | 2.77 | 1.7 s |
+
+The expected incident was both shown and **cited** in the answer for 24 of 30 queries (0.80).
+
+**What the agent changed:**
+
+- **Searching again helps.** It rescued 4 queries a single search missed (including one no other shipped method found), and every rescue took 3 searches. It also moved 7 correct incidents up to rank 1, which is where the MRR gain comes from.
+- **Rephrasing can also drift.** It lost 2 queries that single-search chunks had at rank 1: a rephrased second search pushed the original correct match out of the top 3. Cards are ranked by the best similarity across *different* queries, and those scores aren't strictly comparable.
+- **Cost:** ~2.8 LLM calls per question instead of 0–1, and 10 of 30 questions used 3 searches even though the prompt asks for at most 2. Those extra searches are also where the rescues came from, so capping them is a real recall-vs-cost tradeoff.
+- With only 30 queries, 26 vs. 24 hits is a small difference; the MRR gain (0.63 → 0.74) is the more convincing result.
+
 ## Tech stack
 
 | Layer | Choice |
@@ -79,6 +104,7 @@ The confidence guard (`score_threshold = 0.42`) was chosen from data, not guesse
 | Embeddings | `sentence-transformers/all-MiniLM-L6-v2` (local, CPU) |
 | Vector store | ChromaDB (persistent, cosine) |
 | Retrieval / RAG logic | Hand-written in Python (no LangChain chains), so each step is visible and testable |
+| Agent | Hand-written tool-calling loop (`ChatGroq.bind_tools`), no agent framework |
 | API | FastAPI |
 | Frontend | React 19 + TypeScript + Vite, plain CSS, `react-markdown` |
 | Deployment | Docker Compose on AWS EC2 (t3.small), Caddy for HTTPS + reverse proxy |
@@ -114,9 +140,13 @@ retrieval/
   chunks.py            # full-text chunk search → parent incidents  (production retriever)
   hybrid.py            # RRF of baseline + chunks experiment
   generate.py          # confidence guard + LLM "likely causes" + incident cards
+agent/
+  tools.py             # search_postmortems tool + its schema
+  agent.py             # tool-calling loop → same output as generate()
 evals/
   eval_set.json        # 30 hand-written queries → expected incident
   run_evals.py         # recall@5, MRR, per-category recall, misses
+  run_agent_evals.py   # agent: recall@3, MRR@3, citation rate, searches, latency
   results/             # saved results per method
 backend/app.py         # FastAPI: POST /search, GET /health
 frontend/              # React app
@@ -152,13 +182,20 @@ Open http://localhost:5173.
 uv run python -m evals.run_evals chunks      # or: baseline, hyde, rag_fusion, hybrid
 ```
 
+**Try the agent** and evaluate it (each eval run makes ~85 LLM calls):
+```bash
+uv run python -m agent.agent                 # three sample questions
+uv run python -m evals.run_agent_evals
+```
+
 ## Limitations and next steps
 
 - **Small dataset:** 196 incidents. Many real symptoms won't have a close match yet. Adding the [Kubernetes failure stories](https://github.com/hjacobs/kubernetes-failure-stories) and cloud providers' post-event summaries is the obvious next step.
 - **Multi-incident pages:** some sources (e.g. monthly availability reports) cover several incidents on one page; extraction summarizes only one of them.
 - **LLM extraction isn't perfect:** a 20B model occasionally adds plausible details not in the source. Root cause / fix / prevention come from the extraction, so each card links to the original postmortem.
 - **Eval set:** 30 queries written by the author; a larger set written *without* reading the source text would give more realistic numbers.
-- **Planned:** API rate limiting, optional cross-encoder reranking, and a second evaluation for the generated summaries (do the cited incidents actually support each cause?).
+- **Agent:** command-line only for now; merging results by similarity across rephrased searches can push out the original correct match; the search limit is only enforced by the prompt.
+- **Planned:** API rate limiting, an "Ask" mode in the UI for the agent, optional cross-encoder reranking, and a second evaluation for the generated summaries (do the cited incidents actually support each cause?).
 
 ## Acknowledgements
 
