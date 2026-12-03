@@ -76,7 +76,7 @@ A tool-calling agent ([`agent/`](agent/)) wraps the same retriever. Instead of o
 
 - **Hand-written loop, no framework:** call the model with a `search_postmortems` tool → run any tool calls it requests → send the results back → repeat until it answers (capped at 3 steps, then a final no-tools call so it always answers from what it found).
 - **Same output as the search endpoint:** incident cards are built from the retrieved data (not written by the LLM), the 3 best across all searches; the LLM only writes the "likely causes" text, and its incident-ID citations are rewritten to `[1]`–`[3]` card links.
-- **Not wired into the live site yet;** it runs from the command line.
+- **Powers the live site:** `POST /search` calls the agent. Greetings get a one-line intro, and off-topic questions are politely declined rather than answered, so the site can't be used as a general chatbot.
 
 Evaluated on the same 30 queries (script: [`evals/run_agent_evals.py`](evals/run_agent_evals.py), `temperature=0`). The agent returns at most 3 incidents, so the retrievers are re-scored at k=3 for a fair comparison:
 
@@ -194,8 +194,8 @@ uv run python -m evals.run_agent_evals
 - **Multi-incident pages:** some sources (e.g. monthly availability reports) cover several incidents on one page; extraction summarizes only one of them.
 - **LLM extraction isn't perfect:** a 20B model occasionally adds plausible details not in the source. Root cause / fix / prevention come from the extraction, so each card links to the original postmortem.
 - **Eval set:** 30 queries written by the author; a larger set written *without* reading the source text would give more realistic numbers.
-- **Agent:** command-line only for now; merging results by similarity across rephrased searches can push out the original correct match; the search limit is only enforced by the prompt.
-- **Planned:** API rate limiting, an "Ask" mode in the UI for the agent, optional cross-encoder reranking, and a second evaluation for the generated summaries (do the cited incidents actually support each cause?).
+- **Agent:** merging results by similarity across rephrased searches can push out the original correct match; the search limit is only enforced by the prompt; each question costs ~2–3 LLM calls.
+- **Planned:** API rate limiting, multi-turn follow-up questions, optional cross-encoder reranking, and a second evaluation for the generated summaries (do the cited incidents actually support each cause?).
 
 ## Acknowledgements
 
