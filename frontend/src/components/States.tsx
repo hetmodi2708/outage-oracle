@@ -1,3 +1,5 @@
+import ReactMarkdown from 'react-markdown'
+
 // Small presentational components for the non-result states
 
 export function LoadingState() {
@@ -12,11 +14,20 @@ export function LoadingState() {
   )
 }
 
-export function EmptyState() {
+// Shown when no incident cards came back. The agent may still have replied
+// (a greeting, "couldn't find a close match", or a clarifying question): show that reply.
+export function EmptyState({ message }: { message?: string }) {
+  const reply = message?.trim()
   return (
     <div className="notice" role="status">
-      <h2>No closely matching incidents</h2>
-      <p>
+      {reply ? (
+        <div className="markdown">
+          <ReactMarkdown>{reply}</ReactMarkdown>
+        </div>
+      ) : (
+        <h2>No closely matching incidents</h2>
+      )}
+      <p className={reply ? 'notice__hint' : undefined}>
         Try describing what you're observing rather than what you suspect: error messages, which metrics moved, what
         users saw, and what changed right before.
       </p>

@@ -24,6 +24,7 @@ ENV HF_HUB_OFFLINE=1
 # 3. App code + data (the Chroma index and structured incidents are not in git; they come from your machine)
 COPY ingest/ ingest/
 COPY retrieval/ retrieval/
+COPY agent/ agent/
 COPY backend/ backend/
 COPY chroma/ chroma/
 COPY data/structured/ data/structured/

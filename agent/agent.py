@@ -21,7 +21,9 @@ SYSTEM_PROMPT = """You help engineers diagnose outages using real incident postm
   what to check first to confirm it, and the supporting incident ID in square brackets, e.g. [193_mailgun].
 - Don't repeat the full root cause, fix and prevention; the user sees those details separately.
 - If the symptom is too vague to narrow down, give the most likely causes you found and ask one clarifying question.
-- For greetings or off-topic questions, answer directly without searching."""
+- For greetings, reply in one sentence and say you help diagnose outages from real postmortems. Don't search.
+- For questions unrelated to software, infrastructure or production incidents, don't search and don't answer them:
+  reply in one sentence that you only help diagnose outages, and ask them to describe a symptom."""
 
 
 ### Step 1: Turn what the agent found into the same output shape as generate()

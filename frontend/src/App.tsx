@@ -77,7 +77,7 @@ function App() {
           {status.kind === 'loading' && <LoadingState />}
           {status.kind === 'error' && <ErrorState message={status.message} onRetry={() => runSearch(lastQuery)} />}
 
-          {status.kind === 'done' && status.result.incidents.length === 0 && <EmptyState />}
+          {status.kind === 'done' && status.result.incidents.length === 0 && <EmptyState message={status.result.likely_causes} />}
 
           {status.kind === 'done' && status.result.incidents.length > 0 && (
             <>

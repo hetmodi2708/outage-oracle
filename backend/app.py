@@ -2,7 +2,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 import logging
 from pydantic import BaseModel
-from retrieval.generate import generate
+from agent.agent import run_agent   # tool-calling agent; returns the same shape as retrieval.generate.generate()
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
@@ -40,11 +40,10 @@ def search(req: SearchRequest):
         raise HTTPException(status_code=413, detail="Too large Query submitted")
 
     try:
-        result = generate(req.query)
-                        
+        result = run_agent(req.query)
     except Exception as e:
-        logger.error(f"Relevant incident document retrieval failed: {e}")
-        raise HTTPException(status_code=500, detail="Retrieval failed")
-                
-    logger.info(f"Successfully retrieved document")
+        logger.error(f"Agent failed for query={req.query!r}: {e}")
+        raise HTTPException(status_code=500, detail="Search failed")
+
+    logger.info(f"query={req.query!r} confidence={result['confidence']:.2f} incidents={len(result['incidents'])}")
     return result
